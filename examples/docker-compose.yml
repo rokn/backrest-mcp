@@ -1,0 +1,50 @@
+# Backrest + backrest-mcp on one compose network, MCP over authenticated HTTP.
+#
+#   mkdir -p secrets && chmod 700 secrets
+#   printf '%s' 'your-backrest-password' > secrets/backrest_password
+#   openssl rand -hex 32 | tr -d '\n' > secrets/mcp_token
+#   chmod 600 secrets/*
+#   docker compose up -d
+#
+# Then point your MCP client at http://<host>:8080/mcp with header
+#   Authorization: Bearer <contents of secrets/mcp_token>
+services:
+  backrest:
+    image: garethgeorge/backrest:latest
+    volumes:
+      - ./backrest/data:/data
+      - ./backrest/config:/config
+      - ./backrest/cache:/cache
+    environment:
+      BACKREST_DATA: /data
+      BACKREST_CONFIG: /config/config.json
+      XDG_CACHE_HOME: /cache
+    ports:
+      - "9898:9898"
+
+  backrest-mcp:
+    image: ghcr.io/rokn/backrest-mcp:latest
+    depends_on: [backrest]
+    environment:
+      BACKREST_URL: http://backrest:9898
+      BACKREST_USERNAME: mcp
+      BACKREST_PASSWORD_FILE: /run/secrets/backrest_password
+      BACKREST_MCP_MODE: readonly        # readonly | operate | full
+      MCP_TRANSPORT: http
+      MCP_AUTH_TOKEN_FILE: /run/secrets/mcp_token
+    secrets: [backrest_password, mcp_token]
+    # Compose bind-mounts file secrets with their host owner/permissions, so
+    # run as the user that owns ./secrets (chmod 600). Find yours with `id`.
+    user: "1000:1000"
+    ports:
+      # Bind to localhost; put a TLS reverse proxy in front for remote access.
+      - "127.0.0.1:8080:8080"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+secrets:
+  backrest_password:
+    file: ./secrets/backrest_password
+  mcp_token:
+    file: ./secrets/mcp_token

@@ -1,0 +1,5 @@
+/backrest-mcp
+/dist/
+*.secret
+.env
+secrets/

@@ -63,8 +63,9 @@ jobs:
           cache-to: type=gha,mode=max
           provenance: true
           sbom: true
+      # GitHub only stores attestations for public repos on personal accounts.
       - uses: actions/attest-build-provenance@v2
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && !github.event.repository.private
         with:
           subject-name: ghcr.io/${{ github.repository }}
           subject-digest: ${{ steps.build.outputs.digest }}
